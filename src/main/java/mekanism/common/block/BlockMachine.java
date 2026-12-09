@@ -128,10 +128,10 @@ public abstract class BlockMachine extends BlockMekanismContainer {
         if (tile instanceof IActiveState activeState) {
             state = state.withProperty(BlockStateMachine.activeProperty, activeState.getActive());
         }
-        if (tile instanceof TileEntityFluidTank tank) {
+        if (tile instanceof TileEntityFluidTank tank && state.getPropertyKeys().contains(BlockStateMachine.tierProperty)) {
             state = state.withProperty(BlockStateMachine.tierProperty, tank.tier.getBaseTier());
         }
-        if (tile instanceof TileEntityFactory factory) {
+        if (tile instanceof TileEntityFactory factory && state.getPropertyKeys().contains(BlockStateMachine.recipeProperty)) {
             state = state.withProperty(BlockStateMachine.recipeProperty, factory.getRecipeType());
         }
         return state;

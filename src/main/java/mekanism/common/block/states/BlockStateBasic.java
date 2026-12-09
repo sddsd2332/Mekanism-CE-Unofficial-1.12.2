@@ -1,5 +1,6 @@
 package mekanism.common.block.states;
 
+import mekanism.client.model.BlockModelMapper;
 import mekanism.common.Mekanism;
 import mekanism.common.MekanismBlocks;
 import mekanism.common.block.BlockBasic;
@@ -13,7 +14,6 @@ import net.minecraft.block.properties.PropertyBool;
 import net.minecraft.block.properties.PropertyEnum;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.renderer.block.model.ModelResourceLocation;
-import net.minecraft.client.renderer.block.statemap.StateMapperBase;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.EnumFacing;
@@ -37,7 +37,11 @@ public class BlockStateBasic extends ExtendedBlockState {
     public static final PropertyEnum<BaseTier> tierProperty = PropertyEnum.create("tier", BaseTier.class);
 
     public BlockStateBasic(BlockBasic block, PropertyEnum<BasicBlockType> typeProperty) {
-        super(block, new IProperty[]{BlockStateFacing.facingProperty, typeProperty, activeProperty, tierProperty, boilerValveModeProperty}, new IUnlistedProperty[]{});
+        super(block, switch (block.getBasicBlock()) {
+            case BASIC_BLOCK_1 -> new IProperty<?>[]{BlockStateFacing.facingProperty, typeProperty, activeProperty, tierProperty};
+            case BASIC_BLOCK_2 -> new IProperty<?>[]{BlockStateFacing.facingProperty, typeProperty, activeProperty, tierProperty, boilerValveModeProperty};
+            case BASIC_BLOCK_3 -> new IProperty<?>[]{BlockStateFacing.facingProperty, typeProperty, activeProperty};
+        }, new IUnlistedProperty<?>[0]);
     }
 
     public enum BasicBlock {
@@ -218,7 +222,7 @@ public class BlockStateBasic extends ExtendedBlockState {
         }
     }
 
-    public static class BasicBlockStateMapper extends StateMapperBase {
+    public static class BasicBlockStateMapper extends BlockModelMapper {
 
         @Nonnull
         @Override

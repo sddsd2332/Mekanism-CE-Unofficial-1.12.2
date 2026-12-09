@@ -2,6 +2,7 @@ package mekanism.common.block.states;
 
 import it.unimi.dsi.fastutil.ints.Int2ReferenceMap;
 import it.unimi.dsi.fastutil.ints.Int2ReferenceOpenHashMap;
+import mekanism.client.model.BlockModelMapper;
 import mekanism.common.Mekanism;
 import mekanism.common.MekanismBlocks;
 import mekanism.common.base.IBlockType;
@@ -26,7 +27,6 @@ import net.minecraft.block.properties.PropertyBool;
 import net.minecraft.block.properties.PropertyEnum;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.renderer.block.model.ModelResourceLocation;
-import net.minecraft.client.renderer.block.statemap.StateMapperBase;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.EnumFacing;
@@ -48,7 +48,11 @@ public class BlockStateMachine extends ExtendedBlockState {
     public static final PropertyEnum<RecipeType> recipeProperty = PropertyEnum.create("recipe", RecipeType.class);
 
     public BlockStateMachine(BlockMachine block, PropertyEnum<?> typeProperty) {
-        super(block, new IProperty[]{BlockStateFacing.facingProperty, typeProperty, activeProperty, tierProperty, recipeProperty}, new IUnlistedProperty[]{});
+        super(block, switch (block.getMachineBlock()) {
+            case MACHINE_BLOCK_1, MACHINE_BLOCK_3 -> new IProperty<?>[]{BlockStateFacing.facingProperty, typeProperty, activeProperty, recipeProperty};
+            case MACHINE_BLOCK_2 -> new IProperty<?>[]{BlockStateFacing.facingProperty, typeProperty, activeProperty, tierProperty};
+            case MACHINE_BLOCK_4 -> new IProperty<?>[]{BlockStateFacing.facingProperty, typeProperty, activeProperty};
+        }, new IUnlistedProperty<?>[0]);
     }
 
     public enum MachineBlock {
@@ -386,7 +390,7 @@ public class BlockStateMachine extends ExtendedBlockState {
         }
     }
 
-    public static class MachineBlockStateMapper extends StateMapperBase {
+    public static class MachineBlockStateMapper extends BlockModelMapper {
 
         // use int-packed keys to avoid allocating strings during cache build and lookups
         private final Int2ReferenceMap<ModelResourceLocation> cache = new Int2ReferenceOpenHashMap<>();
@@ -396,53 +400,30 @@ public class BlockStateMachine extends ExtendedBlockState {
         }
 
         private void buildCache() {
-            for (MachineType type : MachineType.values()) {
-                if (!type.isValidMachine()) {
-                    continue;
-                }
-
-                boolean hasActive = type.hasActiveTexture();
-                boolean hasRotations = type.hasRotations();
-                boolean isFactory = type.isFactory();
-
-                List<Boolean> activeOptions = hasActive ? Arrays.asList(Boolean.FALSE, Boolean.TRUE) : Collections.singletonList(null);
-                EnumFacing[] facings = hasRotations ? EnumFacing.values() : new EnumFacing[]{null};
-                RecipeType[] recipes = isFactory ? RecipeType.values() : new RecipeType[]{null};
-
-                for (Boolean activeVal : activeOptions) {
-                    for (EnumFacing facingVal : facings) {
-                        EnumFacing useFacing = facingVal;
-                        if (useFacing != null && !type.canRotateTo(useFacing)) {
-                            useFacing = EnumFacing.NORTH;
+            for (MachineType type : MachineType.getValidMachines()) {
+                List<Boolean> activeOptions = type.hasActiveTexture() ? Arrays.asList(false, true) : Collections.singletonList(null);
+                EnumFacing[] facings = type.hasRotations() ? EnumFacing.values() : new EnumFacing[]{null};
+                RecipeType[] recipes = type.isFactory() ? RecipeType.values() : new RecipeType[]{null};
+                for (Boolean active : activeOptions) {
+                    for (EnumFacing facing : facings) {
+                        if (facing != null && !type.canRotateTo(facing)) {
+                            continue;
                         }
-                        for (RecipeType recipeVal : recipes) {
-                            StringBuilder builder = new StringBuilder();
-                            String nameOverride = null;
-
-                            if (hasActive) {
-                                builder.append(activeProperty.getName()).append("=").append(activeVal);
-                            }
-
-                            if (hasRotations) {
-                                if (builder.length() > 0) builder.append(",");
-                                builder.append(BlockStateFacing.facingProperty.getName()).append("=").append((useFacing != null ? useFacing : EnumFacing.NORTH).getName());
-                            }
-
-                            if (isFactory && recipeVal != null) {
-                                nameOverride = type.getName() + "_" + recipeVal.getName();
-                            }
-
-                            if (builder.length() == 0) {
-                                builder.append("normal");
-                            }
-
-                            ResourceLocation baseLocation = new ResourceLocation(Mekanism.MODID, nameOverride != null ? nameOverride : type.getName());
-                            int key = makeKey(type, useFacing, activeVal, recipeVal);
-                            cache.put(key, new ModelResourceLocation(baseLocation, builder.toString()));
+                        for (RecipeType recipe : recipes) {
+                            cache.put(makeKey(type, facing, active, recipe), location(type, facing, active, recipe));
                         }
                     }
                 }
             }
+        }
+
+        private static ModelResourceLocation location(MachineType type, EnumFacing facing, Boolean active, RecipeType recipe) {
+            String name = recipe == null ? type.getName() : type.getName() + "_" + recipe.getName();
+            String variant = active == null ? "" : activeProperty.getName() + "=" + active;
+            if (facing != null) {
+                variant += (variant.isEmpty() ? "" : ",") + BlockStateFacing.facingProperty.getName() + "=" + facing.getName();
+            }
+            return new ModelResourceLocation(new ResourceLocation(Mekanism.MODID, name), variant.isEmpty() ? "normal" : variant);
         }
 
         /**
@@ -466,46 +447,14 @@ public class BlockStateMachine extends ExtendedBlockState {
             BlockMachine block = (BlockMachine) state.getBlock();
             MachineType type = state.getValue(block.getTypeProperty());
 
-            StringBuilder builder = new StringBuilder();
-            String nameOverride = null;
-
-            Boolean activeVal = null;
-            EnumFacing facingVal = null;
-            RecipeType recipeVal = null;
-
-            if (type.hasActiveTexture()) {
-                activeVal = state.getValue(activeProperty);
-                builder.append(activeProperty.getName()).append("=").append(activeVal);
+            Boolean active = type.hasActiveTexture() ? state.getValue(activeProperty) : null;
+            EnumFacing facing = type.hasRotations() ? state.getValue(BlockStateFacing.facingProperty) : null;
+            if (facing != null && !type.canRotateTo(facing)) {
+                facing = EnumFacing.NORTH;
             }
-
-            if (type.hasRotations()) {
-                EnumFacing facing = state.getValue(BlockStateFacing.facingProperty);
-                if (!type.canRotateTo(facing)) {
-                    facing = EnumFacing.NORTH;
-                }
-                facingVal = facing;
-                if (builder.length() > 0) builder.append(",");
-                builder.append(BlockStateFacing.facingProperty.getName()).append("=").append(facing.getName());
-            }
-
-            if (type.isFactory()) {
-                recipeVal = state.getValue(recipeProperty);
-                nameOverride = type.getName() + "_" + recipeVal.getName();
-            }
-
-            if (builder.length() == 0) {
-                builder.append("normal");
-            }
-
-            int key = makeKey(type, facingVal, activeVal, recipeVal);
-            ModelResourceLocation cached = cache.get(key);
-            if (cached != null) {
-                return cached;
-            }
-
-            // fallback (rare) - construct on the fly
-            ResourceLocation baseLocation = new ResourceLocation(Mekanism.MODID, nameOverride != null ? nameOverride : type.getName());
-            return new ModelResourceLocation(baseLocation, builder.toString());
+            RecipeType recipe = type.isFactory() ? state.getValue(recipeProperty) : null;
+            ModelResourceLocation cached = cache.get(makeKey(type, facing, active, recipe));
+            return cached != null ? cached : location(type, facing, active, recipe);
         }
     }
 }

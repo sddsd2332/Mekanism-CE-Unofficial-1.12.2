@@ -123,14 +123,14 @@ public abstract class BlockBasic extends BlockTileDrops {
         if (tile instanceof IActiveState as) {
             state = state.withProperty(BlockStateBasic.activeProperty, as.getActive());
         }
-        if (tile instanceof TileEntityInductionCell cell) {
-            state = state.withProperty(BlockStateBasic.tierProperty, cell.tier.getBaseTier());
-        }
-        if (tile instanceof TileEntityInductionProvider provider) {
-            state = state.withProperty(BlockStateBasic.tierProperty, provider.tier.getBaseTier());
-        }
-        if (tile instanceof TileEntityBin bin) {
-            state = state.withProperty(BlockStateBasic.tierProperty, bin.tier.getBaseTier());
+        if (state.getPropertyKeys().contains(BlockStateBasic.tierProperty)) {
+            if (tile instanceof TileEntityInductionCell cell) {
+                state = state.withProperty(BlockStateBasic.tierProperty, cell.tier.getBaseTier());
+            } else if (tile instanceof TileEntityInductionProvider provider) {
+                state = state.withProperty(BlockStateBasic.tierProperty, provider.tier.getBaseTier());
+            } else if (tile instanceof TileEntityBin bin) {
+                state = state.withProperty(BlockStateBasic.tierProperty, bin.tier.getBaseTier());
+            }
         }
         if (tile instanceof TileEntityInductionPort port) {
             state = state.withProperty(BlockStateBasic.activeProperty, port.mode);
@@ -141,8 +141,8 @@ public abstract class BlockBasic extends BlockTileDrops {
         if (tile instanceof TileEntityDynamicValve Valve) {
             state = state.withProperty(BlockStateBasic.activeProperty, Valve.eject);
         }
-        if (tile instanceof TileEntityBoilerValve Valve) {
-            state = state.withProperty(BlockStateBasic.boilerValveModeProperty, Valve.getRenderMode());
+        if (tile instanceof TileEntityBoilerValve valve && state.getPropertyKeys().contains(BlockStateBasic.boilerValveModeProperty)) {
+            state = state.withProperty(BlockStateBasic.boilerValveModeProperty, valve.getRenderMode());
         }
         return state;
     }
