@@ -34,10 +34,12 @@ import mekanism.common.base.IFactory.RecipeType;
 import mekanism.common.base.ITierItem;
 import mekanism.common.block.BlockMachine;
 import mekanism.common.block.BlockPlasticFence.PlasticFenceStateMapper;
+import mekanism.common.block.states.BlockStateBasic.BasicBlock;
 import mekanism.common.block.states.BlockStateBasic.BasicBlockStateMapper;
 import mekanism.common.block.states.BlockStateBasic.BasicBlockType;
 import mekanism.common.block.states.BlockStateCardboardBox.CardboardBoxStateMapper;
 import mekanism.common.block.states.BlockStateMachine;
+import mekanism.common.block.states.BlockStateMachine.MachineBlock;
 import mekanism.common.block.states.BlockStateMachine.MachineBlockStateMapper;
 import mekanism.common.block.states.BlockStateMachine.MachineType;
 import mekanism.common.block.states.BlockStateOre.EnumOreType;
@@ -70,6 +72,7 @@ import mekanism.common.tile.prefab.TileEntityElectricMachine;
 import mekanism.common.tile.qio.*;
 import mekanism.common.tile.transmitter.*;
 import mekanism.common.util.TextComponentGroup;
+import net.minecraft.block.Block;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.client.gui.FontRenderer;
@@ -130,8 +133,6 @@ import static mekanism.common.block.states.BlockStatePlastic.colorProperty;
 @SideOnly(Side.CLIENT)
 public class ClientProxy extends CommonProxy {
 
-    private static final IStateMapper machineMapper = new MachineBlockStateMapper();
-    private static final IStateMapper basicMapper = new BasicBlockStateMapper();
     private static final IStateMapper plasticMapper = new PlasticBlockStateMapper();
     private static final IStateMapper fenceMapper = new PlasticFenceStateMapper();
     private static final IStateMapper boxMapper = new CardboardBoxStateMapper();
@@ -432,11 +433,16 @@ public class ClientProxy extends CommonProxy {
 
     @Override
     public void registerBlockRenders() {
-        ModelLoader.setCustomStateMapper(MekanismBlocks.MachineBlock, machineMapper);
-        ModelLoader.setCustomStateMapper(MekanismBlocks.MachineBlock2, machineMapper);
-        ModelLoader.setCustomStateMapper(MekanismBlocks.MachineBlock3, machineMapper);
-        ModelLoader.setCustomStateMapper(MekanismBlocks.BasicBlock, basicMapper);
-        ModelLoader.setCustomStateMapper(MekanismBlocks.BasicBlock2, basicMapper);
+        MachineBlockStateMapper machines = new MachineBlockStateMapper();
+        for (MachineBlock group : MachineBlock.values()) {
+            Block block = group.getBlock();
+            ModelLoader.setCustomStateMapper(block, machines.forBlock(block));
+        }
+        BasicBlockStateMapper basics = new BasicBlockStateMapper();
+        for (BasicBlock group : BasicBlock.values()) {
+            Block block = group.getBlock();
+            ModelLoader.setCustomStateMapper(block, basics.forBlock(block));
+        }
         ModelLoader.setCustomStateMapper(MekanismBlocks.PlasticBlock, plasticMapper);
         ModelLoader.setCustomStateMapper(MekanismBlocks.SlickPlasticBlock, plasticMapper);
         ModelLoader.setCustomStateMapper(MekanismBlocks.GlowPlasticBlock, plasticMapper);
@@ -445,9 +451,6 @@ public class ClientProxy extends CommonProxy {
         ModelLoader.setCustomStateMapper(MekanismBlocks.PlasticFence, fenceMapper);
         ModelLoader.setCustomStateMapper(MekanismBlocks.CardboardBox, boxMapper);
         ModelLoader.setCustomStateMapper(MekanismBlocks.Transmitter, transmitterMapper);
-
-        ModelLoader.setCustomStateMapper(MekanismBlocks.BasicBlock3, basicMapper);
-        ModelLoader.setCustomStateMapper(MekanismBlocks.MachineBlock4, machineMapper);
 
         ModelLoader.setCustomModelResourceLocation(Item.getItemFromBlock(MekanismBlocks.ObsidianTNT), 0, getInventoryMRL("ObsidianTNT"));
         ModelLoader.setCustomModelResourceLocation(Item.getItemFromBlock(MekanismBlocks.SaltBlock), 0, getInventoryMRL("SaltBlock"));
